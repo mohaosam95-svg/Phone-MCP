@@ -13,9 +13,14 @@ final class WindowPolicy {
         }
     }
     static Info choose(List<Info> windows, String pkg) {
+        return chooseTarget(windows,pkg,-1);
+    }
+    /** A snapshot-bound operation must stay on that exact window; never reselect a sibling. */
+    static Info chooseTarget(List<Info> windows,String pkg,int targetWindow) {
         Info selected=null;
         for (Info candidate : windows) {
-            if (candidate == null || candidate.id < 0 || pkg == null || !pkg.equals(candidate.pkg)) continue;
+            if (candidate == null || candidate.id < 0 || pkg == null || !pkg.equals(candidate.pkg)
+                    || (targetWindow >= 0 && candidate.id != targetWindow)) continue;
             if (selected == null || candidate.layer > selected.layer
                     || (candidate.layer == selected.layer && candidate.active && !selected.active)
                     || (candidate.layer == selected.layer && candidate.active == selected.active && candidate.focused && !selected.focused))
