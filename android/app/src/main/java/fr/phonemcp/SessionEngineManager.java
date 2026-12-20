@@ -26,7 +26,7 @@ final class SessionEngineManager {
     private volatile int transportRevision;
     private volatile boolean enabled,requestedPanelOff;
     private volatile ScreenOffController screen;
-    private IPreviewCallback callback;
+    private volatile IPreviewCallback callback;
     private volatile IParallelGestureDispatcher gestureDispatcher;
     private volatile String gestureEpoch="";
     private AccessibilityGestureLease gestureLease;
