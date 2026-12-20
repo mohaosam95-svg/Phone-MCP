@@ -66,8 +66,8 @@ public final class OpenSkyAgentActivity extends Activity {
         .build();
     private final ArrayList<JSONObject> history = new ArrayList<>();
     private final AtomicBoolean stopped = new AtomicBoolean(false);
-    private Call activeCall;
-    private long generation;
+    private volatile Call activeCall;
+    private volatile long generation;
     private int BG = 0xFF101820, CARD = 0xFF1B2732, TEXT = 0xFFF4F7FA;
     private int MUTED = 0xFFA8B7C4, ACCENT = 0xFF82E4D0, RED = 0xFFFF9A9A;
     private LinearLayout root, transcript;
@@ -371,6 +371,8 @@ public final class OpenSkyAgentActivity extends Activity {
                 if (!current(turn)) return;
                 JSONObject message = response.getJSONArray("choices").getJSONObject(0).getJSONObject("message");
                 JSONArray calls = message.optJSONArray("tool_calls");
+                if (calls != null && calls.length() > 8)
+                    throw new IllegalStateException("El modelo ha solicitado demasiadas herramientas en un turno.");
                 if (calls == null || calls.length() == 0) {
                     String answer = message.optString("content", "").trim();
                     if (answer.isEmpty()) throw new IllegalStateException("El modelo devolvió una respuesta vacía.");
@@ -501,7 +503,7 @@ public final class OpenSkyAgentActivity extends Activity {
                     if (!settings.writesEnabled()) return outcome("error", "Workspace writes are disabled by the user.", new JSONObject());
                     if (args.getString("content").getBytes(StandardCharsets.UTF_8).length > MAX_FILE_BYTES)
                         return outcome("error", "File exceeds the 1 MB limit.", new JSONObject());
-                    return outcome("success", "Project file written.", writeFile(args.getString("path"), args.getString("content")));
+                    return outcome("success", "Project file written.", writeFile(args.getString("path"), args.getString("content"), turn));
                 default:
                     return outcome("error", "Unknown or unavailable tool. No action was performed.", new JSONObject());
             }
@@ -520,6 +522,7 @@ public final class OpenSkyAgentActivity extends Activity {
 
     private String[] parts(String requested) throws Exception {
         if (requested == null || requested.trim().isEmpty()) return new String[0];
+        if (requested.length() > 1000) throw new IllegalArgumentException("La ruta supera 1000 caracteres.");
         if (requested.startsWith("/") || requested.startsWith("\\") || requested.contains("\\"))
             throw new IllegalArgumentException("La ruta debe ser relativa al proyecto.");
         String[] parts = requested.split("/", -1);
@@ -671,7 +674,7 @@ public final class OpenSkyAgentActivity extends Activity {
         return new JSONObject().put("query", query).put("matches", matches).put("scanned", scanned);
     }
 
-    private JSONObject writeFile(String requested, String content) throws Exception {
+    private JSONObject writeFile(String requested, String content, long turn) throws Exception {
         if (!settings.writesEnabled()) throw new SecurityException("Escritura no autorizada.");
         if (protectedPath(requested)) throw new SecurityException("Archivo protegido.");
         String[] path = parts(requested);
@@ -698,10 +701,12 @@ public final class OpenSkyAgentActivity extends Activity {
                 output.write(data);
                 output.flush();
             }
+            if (!current(turn)) throw new IllegalStateException("Turn cancelled before file replacement.");
             if (existing != null) {
                 backup = DocumentsContract.renameDocument(getContentResolver(), existing, ".opensky-backup-" + UUID.randomUUID());
                 if (backup == null) throw new IllegalStateException("No se pudo preparar la sustitución segura.");
             }
+            if (!current(turn)) throw new IllegalStateException("Turn cancelled before final rename.");
             Uri renamed = DocumentsContract.renameDocument(getContentResolver(), temporary, fileName);
             if (renamed == null) throw new IllegalStateException("El proveedor no admite renombrado atómico; se conserva el original.");
             temporary = null;
