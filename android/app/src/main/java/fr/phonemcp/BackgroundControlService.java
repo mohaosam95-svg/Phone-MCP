@@ -36,6 +36,8 @@ public final class BackgroundControlService extends IBackgroundControl.Stub {
     @Override public String attachRecording(String arguments,android.view.Surface destination){enforceCaller();return wrap(()->engine.attachRecording(previewArgs(arguments),destination));}
     @Override public String renewRecording(String arguments){enforceCaller();return wrap(()->engine.renewRecording(previewArgs(arguments)));}
     @Override public void detachRecording(String token){enforceCaller();engine.detachRecording(token);}
+    @Override public String startLivePreview(String arguments){enforceCaller();return wrap(()->{if(arguments==null||arguments.length()>20000)throw new IllegalArgumentException("Arguments invalides");JSONObject args=new JSONObject(arguments);engine.startLivePreview(args);return new JSONObject().put("active",true).put("transport","binder-live-frames");});}
+    @Override public void stopLivePreview(String sessionId){enforceCaller();if(sessionId==null||sessionId.length()>80)return;engine.stopLivePreview(sessionId);}
     @Override public String execute(String operation,String arguments){enforceCaller();return wrap(()->{if(arguments==null || arguments.length()>("file_upload_chunk".equals(operation)?196608:20000))throw new IllegalArgumentException("Arguments invalides");JSONObject args=new JSONObject(arguments);
         if("diagnostics".equals(operation))return ResourceDiagnostics.shellSample(engine.systemContext()).put("control",engine.diagnostics());
         if("transport_disconnected".equals(operation)){engine.disconnect(args.getInt("revision"));return new JSONObject().put("disconnected",true);}
