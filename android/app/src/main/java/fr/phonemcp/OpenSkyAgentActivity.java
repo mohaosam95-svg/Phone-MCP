@@ -695,6 +695,12 @@ public final class OpenSkyAgentActivity extends Activity {
         JSONObject data = result.get() == null ? new JSONObject() : result.get();
         String pkg = data.optString("packageName", args.optString("packageName", ""));
         String session = data.optString("sessionId", args.optString("sessionId", ""));
+        if(session.isEmpty()&&"phone_status".equals(operation)){
+            JSONArray activeSessions=data.optJSONArray("sessions");
+            if(activeSessions!=null){JSONObject only=null;for(int i=0;i<activeSessions.length();i++){JSONObject item=activeSessions.optJSONObject(i);if(item!=null&&"active".equals(item.optString("state"))){if(only!=null){only=null;break;}only=item;}}
+                if(only!=null){session=only.optString("sessionId","");pkg=only.optString("packageName","");}
+            }
+        }
         if (session.isEmpty() && data.optJSONObject("session") != null)
             session = data.optJSONObject("session").optString("sessionId", "");
         if (session.isEmpty() && !pkg.isEmpty()) {
@@ -711,14 +717,18 @@ public final class OpenSkyAgentActivity extends Activity {
             }
         }
         if (!session.isEmpty() && !pkg.isEmpty()) {
+            boolean changedSession=!session.equals(activePhoneSessionId)||!pkg.equals(activePhonePackage);
+            if(changedSession&&!activePhoneSessionId.isEmpty())BridgeService.stopLivePreview(activePhoneSessionId);
             activePhoneSessionId = session;
             activePhonePackage = pkg;
-            latestLiveFrame=null;latestLiveSequence=0;latestLiveCapturedAtNanos=0;
-            BridgeService.setLiveFrameListener(this::receiveLiveFrame);
-            CountDownLatch streamReady=new CountDownLatch(1);AtomicReference<String> streamError=new AtomicReference<>();
-            BridgeService.startLivePreview(session,pkg,(stream,error)->{streamError.set(error);streamReady.countDown();});
-            if(!streamReady.await(5,TimeUnit.SECONDS))append("Pantalla en directo","La suscripción sigue iniciándose; no usaré capturas repetidas como sustituto.");
-            else if(streamError.get()!=null)append("Pantalla en directo","No se pudo iniciar el flujo: "+streamError.get());
+            if(changedSession){
+                latestLiveFrame=null;latestLiveSequence=0;latestLiveCapturedAtNanos=0;
+                BridgeService.setLiveFrameListener(this::receiveLiveFrame);
+                CountDownLatch streamReady=new CountDownLatch(1);AtomicReference<String> streamError=new AtomicReference<>();
+                BridgeService.startLivePreview(session,pkg,(stream,error)->{streamError.set(error);streamReady.countDown();});
+                if(!streamReady.await(5,TimeUnit.SECONDS))append("Pantalla en directo","La suscripción sigue iniciándose; no usaré capturas repetidas como sustituto.");
+                else if(streamError.get()!=null)append("Pantalla en directo","No se pudo iniciar el flujo: "+streamError.get());
+            }
         }
         return outcome("success", "Phone MCP action completed.", data);
     }
