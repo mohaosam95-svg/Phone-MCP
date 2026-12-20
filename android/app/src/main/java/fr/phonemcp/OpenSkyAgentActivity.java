@@ -34,6 +34,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import okhttp3.Call;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
@@ -68,6 +69,8 @@ public final class OpenSkyAgentActivity extends Activity {
     private final AtomicBoolean stopped = new AtomicBoolean(false);
     private volatile Call activeCall;
     private volatile long generation;
+    private volatile String activePhoneSessionId = "";
+    private volatile String activePhonePackage = "";
     private int BG = 0xFF101820, CARD = 0xFF1B2732, TEXT = 0xFFF4F7FA;
     private int MUTED = 0xFFA8B7C4, ACCENT = 0xFF82E4D0, RED = 0xFFFF9A9A;
     private LinearLayout root, transcript;
@@ -325,6 +328,13 @@ public final class OpenSkyAgentActivity extends Activity {
         generation++;
         Call call = activeCall;
         if (call != null) call.cancel();
+        String sessionId = activePhoneSessionId;
+        String packageName = activePhonePackage;
+        if (!sessionId.isEmpty() && !packageName.isEmpty()) {
+            BridgeService.stopControl(sessionId, packageName, (result, error) -> { });
+            activePhoneSessionId = "";
+            activePhonePackage = "";
+        }
         setBusy(false);
         append("Open-sky", "Detenido. No iniciaré más acciones en este turno.");
     }
@@ -472,6 +482,52 @@ public final class OpenSkyAgentActivity extends Activity {
             .put("properties", new JSONObject()
                 .put("path", new JSONObject().put("type", "string").put("minLength", 1).put("maxLength", 1000))
                 .put("content", new JSONObject().put("type", "string").put("maxLength", MAX_FILE_BYTES)))));
+        tools.put(tool("phone_status", "Read the current Phone MCP session, permission and control state. Does not perform input.", new JSONObject()
+            .put("type", "object").put("additionalProperties", false).put("properties", new JSONObject())));
+        tools.put(tool("phone_open_app", "Open an app already authorized in Phone MCP and return its first observation.", new JSONObject()
+            .put("type", "object").put("additionalProperties", false).put("required", new JSONArray().put("packageName"))
+            .put("properties", new JSONObject()
+                .put("packageName", new JSONObject().put("type", "string").put("minLength", 3).put("maxLength", 240))
+                .put("sessionId", new JSONObject().put("type", "string"))
+                .put("observe", new JSONObject().put("type", "boolean"))
+                .put("settleMs", new JSONObject().put("type", "integer").put("minimum", 0).put("maximum", 800))
+                .put("detail", new JSONObject().put("type", "string").put("enum", new JSONArray().put("compact").put("decision").put("full"))))));
+        tools.put(tool("phone_snapshot", "Read a fresh semantic snapshot from an authorized app session.", new JSONObject()
+            .put("type", "object").put("additionalProperties", false).put("required", new JSONArray().put("packageName"))
+            .put("properties", new JSONObject()
+                .put("packageName", new JSONObject().put("type", "string"))
+                .put("sessionId", new JSONObject().put("type", "string"))
+                .put("detail", new JSONObject().put("type", "string").put("enum", new JSONArray().put("compact").put("decision").put("full"))))));
+        tools.put(tool("phone_click", "Click one node from the exact current Phone MCP snapshot.", new JSONObject()
+            .put("type", "object").put("additionalProperties", false).put("required", new JSONArray().put("packageName").put("snapshotId").put("nodeId"))
+            .put("properties", new JSONObject()
+                .put("packageName", new JSONObject().put("type", "string"))
+                .put("snapshotId", new JSONObject().put("type", "string"))
+                .put("sessionId", new JSONObject().put("type", "string"))
+                .put("nodeId", new JSONObject().put("type", "string"))
+                .put("settleMs", new JSONObject().put("type", "integer").put("minimum", 0).put("maximum", 800)))));
+        tools.put(tool("phone_set_text", "Replace text in one observed, editable and unprotected field.", new JSONObject()
+            .put("type", "object").put("additionalProperties", false).put("required", new JSONArray().put("packageName").put("snapshotId").put("nodeId").put("text"))
+            .put("properties", new JSONObject()
+                .put("packageName", new JSONObject().put("type", "string"))
+                .put("snapshotId", new JSONObject().put("type", "string"))
+                .put("sessionId", new JSONObject().put("type", "string"))
+                .put("nodeId", new JSONObject().put("type", "string"))
+                .put("text", new JSONObject().put("type", "string").put("maxLength", 4000)))));
+        tools.put(tool("phone_scroll", "Scroll an observed scrollable node.", new JSONObject()
+            .put("type", "object").put("additionalProperties", false).put("required", new JSONArray().put("packageName").put("snapshotId").put("nodeId").put("direction"))
+            .put("properties", new JSONObject()
+                .put("packageName", new JSONObject().put("type", "string"))
+                .put("snapshotId", new JSONObject().put("type", "string"))
+                .put("sessionId", new JSONObject().put("type", "string"))
+                .put("nodeId", new JSONObject().put("type", "string"))
+                .put("direction", new JSONObject().put("type", "string").put("enum", new JSONArray().put("forward").put("backward"))))));
+        tools.put(tool("phone_back", "Go back inside the exact observed authorized app window.", new JSONObject()
+            .put("type", "object").put("additionalProperties", false).put("required", new JSONArray().put("packageName").put("snapshotId"))
+            .put("properties", new JSONObject()
+                .put("packageName", new JSONObject().put("type", "string"))
+                .put("snapshotId", new JSONObject().put("type", "string"))
+                .put("sessionId", new JSONObject().put("type", "string")))));
         return tools;
     }
 
@@ -504,6 +560,20 @@ public final class OpenSkyAgentActivity extends Activity {
                     if (args.getString("content").getBytes(StandardCharsets.UTF_8).length > MAX_FILE_BYTES)
                         return outcome("error", "File exceeds the 1 MB limit.", new JSONObject());
                     return outcome("success", "Project file written.", writeFile(args.getString("path"), args.getString("content"), turn));
+                case "phone_status":
+                    return outcome("success", "Phone MCP status read.", BridgeService.backgroundState());
+                case "phone_open_app":
+                    return phoneTool("open_app", args, turn);
+                case "phone_snapshot":
+                    return phoneTool("snapshot", args, turn);
+                case "phone_click":
+                    return phoneTool("click", args, turn);
+                case "phone_set_text":
+                    return phoneTool("set_text", args, turn);
+                case "phone_scroll":
+                    return phoneTool("scroll", args, turn);
+                case "phone_back":
+                    return phoneTool("back", args, turn);
                 default:
                     return outcome("error", "Unknown or unavailable tool. No action was performed.", new JSONObject());
             }
@@ -512,6 +582,34 @@ public final class OpenSkyAgentActivity extends Activity {
             String message = error.getMessage() == null ? "Tool operation rejected." : error.getMessage();
             return outcome("error", message, new JSONObject());
         }
+    }
+
+    private JSONObject phoneTool(String operation, JSONObject args, long turn) throws Exception {
+        if (!BridgeService.active() || !BridgeService.parallelEnabled())
+            return outcome("error", "Phone MCP is not running in separate-screen mode. Start it in the Session tab and grant the required Android permissions.", new JSONObject());
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<JSONObject> result = new AtomicReference<>();
+        AtomicReference<String> failure = new AtomicReference<>();
+        BridgeService.agentExecute(operation, new JSONObject(args.toString()), (value, error) -> {
+            result.set(value);
+            failure.set(error);
+            latch.countDown();
+        });
+        if (!latch.await(35, TimeUnit.SECONDS))
+            return outcome("error", "Phone MCP action timed out. Inspect phone_status before retrying.", new JSONObject());
+        if (!current(turn)) return outcome("error", "Agent turn stopped.", new JSONObject());
+        if (failure.get() != null)
+            return outcome("error", failure.get(), new JSONObject());
+        JSONObject data = result.get() == null ? new JSONObject() : result.get();
+        String session = data.optString("sessionId", "");
+        String pkg = data.optString("packageName", args.optString("packageName", ""));
+        if (session.isEmpty() && data.optJSONObject("session") != null)
+            session = data.optJSONObject("session").optString("sessionId", "");
+        if (!session.isEmpty() && !pkg.isEmpty()) {
+            activePhoneSessionId = session;
+            activePhonePackage = pkg;
+        }
+        return outcome("success", "Phone MCP action completed.", data);
     }
 
     private Uri tree() throws Exception {
