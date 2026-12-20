@@ -44,3 +44,4 @@ Status: implementation in progress. This is a project-owned integration branch; 
 ## Change log
 
 - 2026-12-21: Created this log after verifying the current branch. Confirmed the 40 ms preview polling fallback and absence of a verified Open-sky live media path. No upstream repository was contacted or changed.
+- 2026-12-21: Added a producer-driven PreviewFrames subscriber foundation: 10 fps cap, one latest-frame slot, asynchronous single-worker delivery and listener cleanup on session clear. This is not yet wired through Binder, the relay or the Open-sky agent; end-to-end live viewing is not complete.
