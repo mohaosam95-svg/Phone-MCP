@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
-/** Drains the display continuously; copies a fresh frame only for a waiting local viewer. */
+/** Drains the display continuously; copies only for explicit readers or an active bounded live subscriber. */
 final class PreviewFrames {
     private final AtomicReference<CompletableFuture<byte[]>> pending=new AtomicReference<>();
     private final AtomicReference<CompletableFuture<Bitmap>> bitmapPending=new AtomicReference<>();
