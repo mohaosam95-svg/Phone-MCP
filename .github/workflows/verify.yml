@@ -40,11 +40,18 @@ jobs:
         run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
       - name: Compile debug APK, release APK, and lint
         working-directory: android
-        run: ./gradlew --no-daemon assembleDebug assembleRelease lintRelease
-      - name: Upload installable debug APK
-        uses: actions/upload-artifact@v4
+        run: ./gradlew --no-daemon assembleDebug assembleRelease lintPhoneMcpRelease lintOpenSkyRelease
+      - name: Upload installable debug APKs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: phone-mcp-debug-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: phone-mcp-and-opensky-debug-apks
+          path: android/app/build/outputs/apk/*/debug/*.apk
           if-no-files-found: error
           retention-days: 7
+      - name: Upload Open-sky release APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: opensky-android-release-preview
+          path: android/app/build/outputs/apk/openSky/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
