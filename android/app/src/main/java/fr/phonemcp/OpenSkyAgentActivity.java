@@ -217,9 +217,13 @@ public final class OpenSkyAgentActivity extends Activity {
         super.onActivityResult(request, result, data);
         if (request == PICK_WORKSPACE && result == RESULT_OK && data != null && data.getData() != null) {
             Uri tree = data.getData();
-            int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            int granted = data.getFlags();
+            boolean canRead = (granted & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0;
+            boolean canWrite = (granted & Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0;
             try {
-                getContentResolver().takePersistableUriPermission(tree, flags);
+                if (!canRead || !canWrite) throw new SecurityException("La carpeta debe conceder lectura y escritura.");
+                getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
                 settings.workspace(tree.toString());
                 settings.writesEnabled(false);
                 workspaceLabel.setText(workspaceDescription());
