@@ -88,7 +88,6 @@ public final class PhoneAccessibilityService extends AccessibilityService {
             for (AccessibilityWindowInfo window : getWindows()) {
                 AccessibilityNodeInfo candidate=null;
                 try {
-                    if(targetWindow>=0&&window.getId()!=targetWindow)continue;
                     candidate=window.getRoot();
                     if (candidate == null || candidate.getWindowId()!=window.getId()
                             || !pkg.contentEquals(candidate.getPackageName()==null?"":candidate.getPackageName())) continue;
@@ -98,7 +97,7 @@ public final class PhoneAccessibilityService extends AccessibilityService {
                     candidate=null;
                 } finally { if(candidate!=null)candidate.recycle(); window.recycle(); }
             }
-            WindowPolicy.Info choice=WindowPolicy.choose(choices,pkg);
+            WindowPolicy.Info choice=WindowPolicy.chooseTarget(choices,pkg,targetWindow);
             if (choice!=null) return roots.remove(choice.id);
             // Some OEMs omit the active application from getWindows().
             AccessibilityNodeInfo active=getRootInActiveWindow();
