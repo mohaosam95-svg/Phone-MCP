@@ -32,6 +32,12 @@
                 <data android:scheme="phonemcp" android:host="pair" />
             </intent-filter>
         </activity>
+        <activity android:name=".OpenSkyAgentActivity" android:exported="true" android:label="Open-sky">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <!-- Shell creates a new nonce-bound empty task before launching a singleTask app. -->
         <activity android:name=".AppLaunchIsolationActivity" android:exported="true" android:launchMode="singleTask"
             android:taskAffinity="${applicationId}.launch" android:excludeFromRecents="true" android:resizeableActivity="true" />
