@@ -59,7 +59,7 @@ public final class OpenSkyAgentActivity extends Activity {
         "service-account.json", "id_rsa", "id_ed25519"
     ));
 
-    private final AgentSettings settings = new AgentSettings(this);
+    private AgentSettings settings;
     private final OkHttpClient http = new OkHttpClient.Builder()
         .callTimeout(120, TimeUnit.SECONDS)
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -78,6 +78,7 @@ public final class OpenSkyAgentActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        settings = new AgentSettings(this);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
         render();
@@ -476,10 +477,7 @@ public final class OpenSkyAgentActivity extends Activity {
     private Uri tree() throws Exception {
         String value = settings.workspace();
         if (value.isEmpty()) throw new IllegalStateException("Selecciona primero una carpeta de proyecto.");
-        Uri uri = Uri.parse(value);
-        getContentResolver().takePersistableUriPermission(uri,
-            Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-        return uri;
+        return Uri.parse(value);
     }
 
     private String[] parts(String requested) throws Exception {
@@ -670,7 +668,8 @@ public final class OpenSkyAgentActivity extends Activity {
             if (renamed == null) throw new IllegalStateException("El proveedor no admite renombrado atómico; se conserva el original.");
             temporary = null;
             if (backup != null) {
-                DocumentsContract.deleteDocument(getContentResolver(), backup);
+                try { DocumentsContract.deleteDocument(getContentResolver(), backup); }
+                catch (Exception ignored) { }
                 backup = null;
             }
             return new JSONObject().put("path", requested).put("bytes", content.getBytes(StandardCharsets.UTF_8).length);
