@@ -556,6 +556,25 @@ public final class OpenSkyAgentActivity extends Activity {
                 .put("packageName", new JSONObject().put("type", "string"))
                 .put("snapshotId", new JSONObject().put("type", "string"))
                 .put("sessionId", new JSONObject().put("type", "string")))));
+        tools.put(tool("phone_tap", "Tap a freshly observed point. Canvas or game areas require a screenshot tied to the same snapshot; otherwise the native guard refuses the tap.", new JSONObject()
+            .put("type", "object").put("additionalProperties", false).put("required", new JSONArray().put("packageName").put("snapshotId").put("x").put("y"))
+            .put("properties", new JSONObject()
+                .put("packageName", new JSONObject().put("type", "string"))
+                .put("snapshotId", new JSONObject().put("type", "string"))
+                .put("sessionId", new JSONObject().put("type", "string"))
+                .put("x", new JSONObject().put("type", "integer").put("minimum", 0).put("maximum", 16383))
+                .put("y", new JSONObject().put("type", "integer").put("minimum", 0).put("maximum", 16383)))));
+        tools.put(tool("phone_swipe", "Swipe within the exact freshly observed window. Canvas or game areas require a screenshot tied to the same snapshot.", new JSONObject()
+            .put("type", "object").put("additionalProperties", false).put("required", new JSONArray().put("packageName").put("snapshotId").put("fromX").put("fromY").put("toX").put("toY"))
+            .put("properties", new JSONObject()
+                .put("packageName", new JSONObject().put("type", "string"))
+                .put("snapshotId", new JSONObject().put("type", "string"))
+                .put("sessionId", new JSONObject().put("type", "string"))
+                .put("fromX", new JSONObject().put("type", "integer").put("minimum", 0).put("maximum", 16383))
+                .put("fromY", new JSONObject().put("type", "integer").put("minimum", 0).put("maximum", 16383))
+                .put("toX", new JSONObject().put("type", "integer").put("minimum", 0).put("maximum", 16383))
+                .put("toY", new JSONObject().put("type", "integer").put("minimum", 0).put("maximum", 16383))
+                .put("durationMs", new JSONObject().put("type", "integer").put("minimum", 100).put("maximum", 1000)))));
         return tools;
     }
 
@@ -602,6 +621,10 @@ public final class OpenSkyAgentActivity extends Activity {
                     return phoneTool("scroll", args, turn);
                 case "phone_back":
                     return phoneTool("back", args, turn);
+                case "phone_tap":
+                    return phoneTool("tap", args, turn);
+                case "phone_swipe":
+                    return phoneTool("swipe", args, turn);
                 default:
                     return outcome("error", "Unknown or unavailable tool. No action was performed.", new JSONObject());
             }
