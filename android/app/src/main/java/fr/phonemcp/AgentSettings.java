@@ -35,6 +35,14 @@ final class AgentSettings {
         return prefs.getBoolean("workspace.writes", false);
     }
 
+    boolean speakResponses() {
+        return prefs.getBoolean("voice.responses", false);
+    }
+
+    void speakResponses(boolean enabled) {
+        prefs.edit().putBoolean("voice.responses", enabled).apply();
+    }
+
     void writesEnabled(boolean enabled) {
         prefs.edit().putBoolean("workspace.writes", enabled).apply();
     }
