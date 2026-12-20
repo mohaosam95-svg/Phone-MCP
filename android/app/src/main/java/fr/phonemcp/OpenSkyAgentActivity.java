@@ -455,22 +455,28 @@ public final class OpenSkyAgentActivity extends Activity {
 
     private JSONObject executeTool(String name, JSONObject args, long turn) throws Exception {
         if (!current(turn)) throw new IllegalStateException("Turn cancelled.");
-        switch (name) {
-            case "workspace_list":
-                return outcome("success", "Project files listed.", listFiles(args.optString("path", ""), args.optInt("limit", 300)));
-            case "workspace_search":
-                return outcome("success", "Project search completed.", searchFiles(args.optString("query", ""), args.optInt("limit", 50)));
-            case "workspace_read":
-                return outcome("success", "Project file read.", new JSONObject()
-                    .put("path", args.getString("path"))
-                    .put("content", readFile(args.getString("path"))));
-            case "workspace_write":
-                if (!settings.writesEnabled()) return outcome("error", "Workspace writes are disabled by the user.", new JSONObject());
-                if (args.getString("content").getBytes(StandardCharsets.UTF_8).length > MAX_FILE_BYTES)
-                    return outcome("error", "File exceeds the 1 MB limit.", new JSONObject());
-                return outcome("success", "Project file written.", writeFile(args.getString("path"), args.getString("content")));
-            default:
-                return outcome("error", "Unknown or unavailable tool. No action was performed.", new JSONObject());
+        try {
+            switch (name) {
+                case "workspace_list":
+                    return outcome("success", "Project files listed.", listFiles(args.optString("path", ""), Math.min(MAX_FILES, Math.max(1, args.optInt("limit", 300)))));
+                case "workspace_search":
+                    return outcome("success", "Project search completed.", searchFiles(args.optString("query", ""), Math.min(100, Math.max(1, args.optInt("limit", 50)))));
+                case "workspace_read":
+                    return outcome("success", "Project file read.", new JSONObject()
+                        .put("path", args.getString("path"))
+                        .put("content", readFile(args.getString("path"))));
+                case "workspace_write":
+                    if (!settings.writesEnabled()) return outcome("error", "Workspace writes are disabled by the user.", new JSONObject());
+                    if (args.getString("content").getBytes(StandardCharsets.UTF_8).length > MAX_FILE_BYTES)
+                        return outcome("error", "File exceeds the 1 MB limit.", new JSONObject());
+                    return outcome("success", "Project file written.", writeFile(args.getString("path"), args.getString("content")));
+                default:
+                    return outcome("error", "Unknown or unavailable tool. No action was performed.", new JSONObject());
+            }
+        } catch (Exception error) {
+            if (!current(turn)) throw error;
+            String message = error.getMessage() == null ? "Tool operation rejected." : error.getMessage();
+            return outcome("error", message, new JSONObject());
         }
     }
 
