@@ -32,7 +32,7 @@
                 <data android:scheme="phonemcp" android:host="pair" />
             </intent-filter>
         </activity>
-        <activity android:name=".OpenSkyAgentActivity" android:exported="true" android:label="Open-sky">
+        <activity android:name=".OpenSkyAgentActivity" android:exported="true" android:label="Open-sky" android:icon="@drawable/ic_opensky">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
