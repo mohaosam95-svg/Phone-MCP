@@ -73,6 +73,9 @@ public final class BridgeService extends Service {
     static void previewSurface(String id,String pkg,String viewer,android.view.SurfaceControl parent,int width,int height,PhoneAccessibilityService.Reply reply){BridgeService current=instance;if(current==null||!canPreview(id,pkg)){reply.done(null,"Aperçu arrêté.");return;}current.background.previewSurface(id,pkg,viewer,parent,width,height,reply);}
     static void detachPreview(String viewer){BridgeService current=instance;if(current!=null)current.background.detachPreview(viewer);}
     static void previewFrame(String id,String pkg,PhoneAccessibilityService.Reply reply){BridgeService current=instance;if(!canPreview(id,pkg)||current==null){reply.done(null,"Aperçu arrêté.");return;}current.background.previewFrame(id,pkg,reply);}
+    static void setLiveFrameListener(BackgroundClient.LiveFrameListener listener){BridgeService current=instance;if(current!=null&&current.background!=null)current.background.setLiveFrameListener(listener);}
+    static void startLivePreview(String id,String pkg,PhoneAccessibilityService.Reply reply){BridgeService current=instance;if(current==null||!canPreview(id,pkg)){reply.done(null,"Live preview stopped.");return;}current.background.startLivePreview(id,pkg,reply);}
+    static void stopLivePreview(String id){BridgeService current=instance;if(current!=null&&current.background!=null)current.background.stopLivePreview(id);}
     static void showPreview(String pkg){showPreview(previewSession(pkg),pkg);}
     static void showPreview(String id,String pkg){
         BridgeService current=instance;if(current==null||!canPreview(id,pkg))return;
