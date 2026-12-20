@@ -526,7 +526,23 @@ public final class OpenSkyAgentActivity extends Activity {
                 .put("packageName", new JSONObject().put("type", "string"))
                 .put("sessionId", new JSONObject().put("type", "string"))
                 .put("detail", new JSONObject().put("type", "string").put("enum", new JSONArray().put("compact").put("decision").put("full"))))));
+        tools.put(tool("phone_open_url", "Open an HTTPS URL in an app already authorized in Phone MCP.", new JSONObject()
+            .put("type", "object").put("additionalProperties", false).put("required", new JSONArray().put("packageName").put("url"))
+            .put("properties", new JSONObject()
+                .put("packageName", new JSONObject().put("type", "string"))
+                .put("url", new JSONObject().put("type", "string").put("maxLength", 4096))
+                .put("sessionId", new JSONObject().put("type", "string"))
+                .put("observe", new JSONObject().put("type", "boolean"))
+                .put("settleMs", new JSONObject().put("type", "integer").put("minimum", 0).put("maximum", 800)))));
         tools.put(tool("phone_click", "Click one node from the exact current Phone MCP snapshot.", new JSONObject()
+            .put("type", "object").put("additionalProperties", false).put("required", new JSONArray().put("packageName").put("snapshotId").put("nodeId"))
+            .put("properties", new JSONObject()
+                .put("packageName", new JSONObject().put("type", "string"))
+                .put("snapshotId", new JSONObject().put("type", "string"))
+                .put("sessionId", new JSONObject().put("type", "string"))
+                .put("nodeId", new JSONObject().put("type", "string"))
+                .put("settleMs", new JSONObject().put("type", "integer").put("minimum", 0).put("maximum", 800)))));
+        tools.put(tool("phone_long_press", "Long-press one node from the exact current Phone MCP snapshot.", new JSONObject()
             .put("type", "object").put("additionalProperties", false).put("required", new JSONArray().put("packageName").put("snapshotId").put("nodeId"))
             .put("properties", new JSONObject()
                 .put("packageName", new JSONObject().put("type", "string"))
@@ -611,10 +627,14 @@ public final class OpenSkyAgentActivity extends Activity {
                     return outcome("success", "Phone MCP status read.", BridgeService.backgroundState());
                 case "phone_open_app":
                     return phoneTool("open_app", args, turn);
+                case "phone_open_url":
+                    return phoneTool("open_url", args, turn);
                 case "phone_snapshot":
                     return phoneTool("snapshot", args, turn);
                 case "phone_click":
                     return phoneTool("click", args, turn);
+                case "phone_long_press":
+                    return phoneTool("long_press", args, turn);
                 case "phone_set_text":
                     return phoneTool("set_text", args, turn);
                 case "phone_scroll":
