@@ -84,6 +84,16 @@ public final class BridgeService extends Service {
     }
     public static boolean screenControlEnabled() { return active() && screenControl; }
     static boolean filesOperation(String op){return java.util.Arrays.asList("files_list","file_job","download_file","install_apk","file_upload_begin","file_upload_chunk","file_upload_commit").contains(op);}
+    // The Open-sky agent delegates device actions to the same guarded Phone MCP
+    // session; it never receives a separate accessibility or Shizuku bypass.
+    static void agentExecute(String op,JSONObject args,PhoneAccessibilityService.Reply reply){
+        BridgeService current=instance;
+        if(current==null||!active()||!parallelEnabled()||current.background==null){
+            reply.done(null,"Inicia una sesión Phone MCP en modo pantalla separada con Shizuku antes de usar el control del teléfono.");
+            return;
+        }
+        current.background.execute(op,args,reply);
+    }
     static void files(String op,JSONObject args,PhoneAccessibilityService.Reply reply){
         BridgeService current=instance;
         if(current==null||!active()){reply.done(null,"Démarrez une session pour accéder aux fichiers.");return;}
