@@ -137,6 +137,7 @@ public final class OpenSkyAgentActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = label("Open-sky", 23, TEXT, true);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        header.addView(button("Phone MCP", () -> startActivity(new Intent(this, MainActivity.class))));
         header.addView(button("Ajustes", this::showProviderSettings));
         root.addView(header);
 
@@ -211,7 +212,7 @@ public final class OpenSkyAgentActivity extends Activity {
         controls.addView(stop, new LinearLayout.LayoutParams(dp(110), dp(50)));
         root.addView(controls);
 
-        append("Open-sky", "Soy tu agente. Puedo analizar y modificar los archivos de la carpeta que selecciones. Las habilidades ECC aportan planificación, ciclos de verificación y seguridad. La ejecución de comandos todavía no está habilitada en esta versión.");
+        append("Open-sky", "Soy tu agente. Puedo analizar y modificar los archivos de la carpeta que selecciones. Las habilidades ECC aportan planificación, ciclos de verificación y seguridad. Para controlar la pantalla, abre Phone MCP, inicia una sesión de pantalla separada y concede permisos a las apps que quieras controlar. La ejecución de comandos todavía no está habilitada en esta versión.");
     }
 
     private String workspaceDescription() {
