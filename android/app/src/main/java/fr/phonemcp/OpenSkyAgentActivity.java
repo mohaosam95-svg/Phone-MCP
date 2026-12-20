@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.DocumentsContract;
 import android.speech.RecognizerIntent;
+import android.speech.tts.TextToSpeech;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -72,6 +73,8 @@ public final class OpenSkyAgentActivity extends Activity {
     private volatile long generation;
     private volatile String activePhoneSessionId = "";
     private volatile String activePhonePackage = "";
+    private TextToSpeech textToSpeech;
+    private volatile boolean ttsReady;
     private int BG = 0xFF101820, CARD = 0xFF1B2732, TEXT = 0xFFF4F7FA;
     private int MUTED = 0xFFA8B7C4, ACCENT = 0xFF82E4D0, RED = 0xFFFF9A9A;
     private LinearLayout root, transcript;
@@ -83,6 +86,10 @@ public final class OpenSkyAgentActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         settings = new AgentSettings(this);
+        textToSpeech = new TextToSpeech(this, result -> {
+            ttsReady = result == TextToSpeech.SUCCESS;
+            if (ttsReady) textToSpeech.setLanguage(Locale.getDefault());
+        });
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
         render();
@@ -167,6 +174,14 @@ public final class OpenSkyAgentActivity extends Activity {
                 .setOnCancelListener(dialog -> view.setChecked(false))
                 .show();
         });
+
+        Switch speech = new Switch(this);
+        speech.setText("Leer las respuestas en voz alta");
+        speech.setTextColor(TEXT);
+        speech.setTextSize(13);
+        speech.setChecked(settings.speakResponses());
+        root.addView(speech);
+        speech.setOnCheckedChangeListener((view, enabled) -> settings.speakResponses(enabled));
 
         transcriptScroll = new ScrollView(this);
         transcriptScroll.setFillViewport(false);
@@ -328,11 +343,17 @@ public final class OpenSkyAgentActivity extends Activity {
         new Thread(() -> runAgent(turn), "opensky-agent-turn").start();
     }
 
+    private void speak(String text) {
+        if (settings.speakResponses() && ttsReady && textToSpeech != null && !stopped.get())
+            textToSpeech.speak(text, TextToSpeech.QUEUE_FLUSH, null, "opensky-answer-" + generation);
+    }
+
     private void stopAgent() {
         stopped.set(true);
         generation++;
         Call call = activeCall;
         if (call != null) call.cancel();
+        if (textToSpeech != null) textToSpeech.stop();
         String sessionId = activePhoneSessionId;
         String packageName = activePhonePackage;
         if (!sessionId.isEmpty() && !packageName.isEmpty()) {
@@ -396,6 +417,7 @@ public final class OpenSkyAgentActivity extends Activity {
                         trimHistory();
                     }
                     append("Open-sky", answer);
+                    speak(answer);
                     setBusy(false);
                     return;
                 }
@@ -849,6 +871,11 @@ public final class OpenSkyAgentActivity extends Activity {
     @Override protected void onDestroy() {
         stopAgent();
         http.dispatcher().cancelAll();
+        if (textToSpeech != null) {
+            textToSpeech.stop();
+            textToSpeech.shutdown();
+            textToSpeech = null;
+        }
         super.onDestroy();
     }
 }
