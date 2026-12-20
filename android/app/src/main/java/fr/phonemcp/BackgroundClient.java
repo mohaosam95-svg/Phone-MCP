@@ -12,6 +12,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import rikka.shizuku.Shizuku;
 
 final class BackgroundClient {
+    interface LiveFrameListener { void onFrame(String sessionId,String packageName,byte[] jpeg,long capturedAtNanos,long sequence); }
+    private static final class LiveFrame { final String sessionId,packageName;final byte[] jpeg;final long capturedAtNanos,sequence;LiveFrame(String id,String pkg,byte[] data,long time,long seq){sessionId=id;packageName=pkg;jpeg=data;capturedAtNanos=time;sequence=seq;} }
     static volatile String lastError="";
     private final Context context;
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -31,12 +33,20 @@ final class BackgroundClient {
     private final Set<String> controlledPackages=ConcurrentHashMap.newKeySet();
     private volatile String latestPackage;
     private final Map<String,JSONObject> sessions=new ConcurrentHashMap<>();
+    private volatile LiveFrameListener liveFrameListener;
+    private final java.util.concurrent.atomic.AtomicReference<LiveFrame> latestLiveFrame=new java.util.concurrent.atomic.AtomicReference<>();
+    private final AtomicBoolean liveFrameDispatchPending=new AtomicBoolean();
     private void acceptState(JSONObject value){JSONObject previous=state;state=value;JSONArray list=value.optJSONArray("sessions");if(list!=null){sessions.clear();controlledPackages.clear();for(int i=0;i<list.length();i++){JSONObject item=list.optJSONObject(i);if(item!=null){sessions.put(item.optString("sessionId"),item);controlledPackages.add(item.optString("packageName"));}}}boolean changed=previous==null;for(String key:new String[]{"ready","sessions","endedSessions","locallyBlockedPackages","physicalPanelOff","error"})if(previous!=null&&!String.valueOf(previous.opt(key)).equals(String.valueOf(value.opt(key))))changed=true;if(changed)BridgeService.controlStateChanged();}
     private void acceptSession(JSONObject result){JSONObject item=result.optJSONObject("session");if(item!=null){sessions.put(item.optString("sessionId"),item);String target=item.optString("packageName");controlledPackages.add(target);latestPackage=target;}if(result.optBoolean("ended")){gestureDispatcher.revokeLocally(result.optString("sessionId"));sessions.remove(result.optString("sessionId"));}}
     boolean controls(String id,String pkg){if(!ready()||id==null||pkg==null)return false;JSONObject entry=sessions.get(id);return entry!=null&&"active".equals(entry.optString("state"))&&pkg.equals(entry.optString("packageName"))&&SystemClock.elapsedRealtime()<entry.optLong("leaseExpiresElapsedMs");}
     String previewSession(String pkg){String found=null;for(JSONObject value:sessions.values())if(controls(value.optString("sessionId"),pkg)){if(found!=null)return null;found=value.optString("sessionId");}return found;}
     private final IPreviewCallback previewCallback=new IPreviewCallback.Stub(){
         @Override public void onSessionsChanged(String json){main.post(()->{try{JSONObject next=new JSONObject(json);JSONObject previous=state;if(previous!=null){java.util.Iterator<String> keys=previous.keys();while(keys.hasNext()){String key=keys.next();if(!next.has(key))next.put(key,previous.get(key));}}acceptState(next);}catch(Exception ignored){}});}
+        @Override public void onLiveFrame(String sessionId,String packageName,byte[] jpeg,long capturedAtNanos,long sequence){
+            if(jpeg==null||jpeg.length==0||jpeg.length>300000||!controls(sessionId,packageName)||!BridgeService.canPreview(sessionId,packageName))return;
+            latestLiveFrame.set(new LiveFrame(sessionId,packageName,jpeg,capturedAtNanos,sequence));
+            dispatchLatestLiveFrame();
+        }
     };
     private final IBinder owner=new Binder();
     private volatile IBackgroundControl remote;
@@ -252,6 +262,23 @@ final class BackgroundClient {
         captures.execute(()->{try{if(expected!=generation||service==null)throw new SecurityException("Session arrêtée.");JSONObject result=unwrap(service.renewRecording(previewArguments(id,pkg).put("recordingId",token).toString()));main.post(()->reply.done(result,null));}catch(Exception error){main.post(()->reply.done(null,message(error)));}});
     }
     void detachRecording(String token){IBackgroundControl service=remote;if(service!=null&&!captures.isShutdown())try{captures.execute(()->{try{service.detachRecording(token);}catch(Exception ignored){}});}catch(java.util.concurrent.RejectedExecutionException ignored){}}
+    void setLiveFrameListener(LiveFrameListener listener){liveFrameListener=listener;if(listener==null)latestLiveFrame.set(null);}
+    private void dispatchLatestLiveFrame(){
+        if(!liveFrameDispatchPending.compareAndSet(false,true))return;
+        main.post(()->{
+            try{LiveFrame frame=latestLiveFrame.getAndSet(null);LiveFrameListener listener=liveFrameListener;
+                if(frame!=null&&listener!=null&&controls(frame.sessionId,frame.packageName)&&BridgeService.canPreview(frame.sessionId,frame.packageName))listener.onFrame(frame.sessionId,frame.packageName,frame.jpeg,frame.capturedAtNanos,frame.sequence);
+            }finally{liveFrameDispatchPending.set(false);if(latestLiveFrame.get()!=null)dispatchLatestLiveFrame();}
+        });
+    }
+    void startLivePreview(String id,String pkg,PhoneAccessibilityService.Reply reply){
+        final int expected=generation;final IBackgroundControl service=remote;
+        try{String args=previewArguments(id,pkg).toString();previews.execute(()->{try{
+            if(expected!=generation||service==null)throw new SecurityException("Session stopped.");previewArguments(id,pkg);
+            JSONObject result=unwrap(service.startLivePreview(args));main.post(()->{if(expected==generation&&BridgeService.canPreview(id,pkg))reply.done(result,null);else reply.done(null,"Live preview stopped.");});
+        }catch(Exception error){main.post(()->reply.done(null,message(error)));}});}catch(Exception error){reply.done(null,message(error));}
+    }
+    void stopLivePreview(String id){IBackgroundControl service=remote;if(service==null||id==null)return;try{previews.execute(()->{try{service.stopLivePreview(id);}catch(Exception ignored){}});}catch(java.util.concurrent.RejectedExecutionException ignored){}}
     void previewFrame(String id,String pkg,PhoneAccessibilityService.Reply reply){
         final int expected=generation;final IBackgroundControl service=remote;
         try{String args=previewArguments(id,pkg).toString();previews.execute(()->{try{
