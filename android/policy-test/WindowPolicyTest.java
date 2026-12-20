@@ -20,6 +20,12 @@ public final class WindowPolicyTest {
         WindowPolicy.Info ime=w(3,keyboard,200,false,true);
         List<WindowPolicy.Info> ordinary=Arrays.asList(bars,ime,app);
         expect(WindowPolicy.choose(ordinary,discord)==app,"System bars and keyboard must not block Discord");
+        WindowPolicy.Info stale=w(10,discord,500,true,true),sameAppDialog=w(11,discord,600,true,true);
+        expect(WindowPolicy.chooseTarget(Arrays.asList(app,stale),discord,app.id)==app,"Snapshot-bound reads retain their exact window even when a sibling is topmost");
+        expect(WindowPolicy.chooseTarget(Arrays.asList(app,sameAppDialog),discord,app.id)==app,"A new same-app dialog cannot replace the window bound to an existing snapshot");
+        expect(WindowPolicy.chooseTarget(Arrays.asList(bars,ime),discord,app.id)==null,"A missing snapshot window fails closed instead of selecting system UI or keyboard");
+        expect(WindowPolicy.chooseTarget(Arrays.asList(app,stale),discord,-1)==stale,"A fresh read may select the topmost eligible app window");
+        expect(WindowPolicy.chooseTarget(Arrays.asList(app),system,app.id)==null,"An exact window ID never overrides the requested package");
         expect(WindowPolicy.choose(ordinary,system)==bars,"The system overlay must be addressable separately");
         expect(WindowPolicy.choose(ordinary,keyboard)==ime,"The keyboard must remain independently addressable");
         WindowPolicy.Info shade=w(4,system,300,true,true);
