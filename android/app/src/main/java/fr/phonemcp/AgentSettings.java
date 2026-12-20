@@ -8,7 +8,6 @@ import android.util.Base64;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
-import java.util.UUID;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -54,7 +53,7 @@ final class AgentSettings {
             || uri.getUserInfo() != null || uri.getFragment() != null
             || uri.getQuery() != null || model == null
             || !model.matches("[A-Za-z0-9._:/-]{1,128}")
-            || apiKey == null || !apiKey.matches("[A-Za-z0-9._~+/-]{8,512}={0,2}")) {
+            || apiKey == null || !apiKey.matches("[!-~]{8,1024}")) {
             throw new IllegalArgumentException("Revisa la URL HTTPS, el modelo y la clave API.");
         }
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
