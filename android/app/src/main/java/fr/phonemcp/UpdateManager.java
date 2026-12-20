@@ -11,6 +11,10 @@ import java.util.concurrent.TimeUnit;
 final class UpdateManager {
     interface Result{void done(JSONObject value,String error);}
     static void check(Context context,Result callback){
+        if(!"fr.phonemcp".equals(BuildConfig.APPLICATION_ID)){
+            callback.done(null,"Open-sky uses a separate update channel; Phone MCP server updates are disabled for this package.");
+            return;
+        }
         Context app=context.getApplicationContext();Handler main=new Handler(Looper.getMainLooper());
         new Thread(()->{OkHttpClient client=new OkHttpClient.Builder().callTimeout(15,TimeUnit.SECONDS).followRedirects(false).build();try{
             Settings settings=new Settings(app);if(settings.endpoint().isEmpty())throw new IllegalStateException(context.getString(R.string.update_pair_first));
@@ -26,6 +30,7 @@ final class UpdateManager {
     }
     static void install(Context context,JSONObject manifest,Result callback){
         try{
+            if(!"fr.phonemcp".equals(BuildConfig.APPLICATION_ID))throw new SecurityException("Phone MCP updates cannot be installed into the Open-sky package.");
             if(!manifest.optBoolean("available")||manifest.getInt("versionCode")<=BuildConfig.VERSION_CODE)throw new IllegalArgumentException(context.getString(R.string.update_current));
             if(!BridgeService.active()||!BackgroundClient.permitted())throw new IllegalStateException(context.getString(R.string.update_start_session));
             String request=UUID.randomUUID().toString();JSONObject args=new JSONObject().put("requestId",request).put("url",manifest.getString("url")).put("fileName","Phone-MCP-"+manifest.getString("versionName")+".apk").put("sha256",manifest.getString("sha256"));
