@@ -1,0 +1,52 @@
+name: Open-sky Android APK
+
+on:
+  pull_request:
+    paths:
+      - "android/**"
+      - ".github/workflows/opensky-android-apk.yml"
+  push:
+    branches:
+      - feat/opensky-agent-android-apk
+    paths:
+      - "android/**"
+      - ".github/workflows/opensky-android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and lint Open-sky APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Configure Java 17 and Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          java -version
+          sdkmanager --licenses </dev/null
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Build Open-sky release APK and run Android lint
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          cd android
+          ./gradlew --no-daemon :app:assembleOpenSkyRelease :app:lintOpenSkyRelease
+
+      - name: Upload installable preview APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Open-sky-Android-preview
+          path: android/app/build/outputs/apk/openSky/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
