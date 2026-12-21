@@ -168,10 +168,10 @@ public final class BridgeService extends Service {
         wakeLeaseAt=SystemClock.elapsedRealtime();if(background.fileJobActive())main.postDelayed(fileTick,1000);
     }
     private Notification notification(String text) {
-        PendingIntent open = PendingIntent.getActivity(this,1,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent open = PendingIntent.getActivity(this,1,new Intent(this,OpenSkyAgentActivity.class),PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent stop = PendingIntent.getService(this,2,new Intent(this,BridgeService.class).setAction("STOP"),PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder builder=new Notification.Builder(this,"control").setSmallIcon(android.R.drawable.ic_menu_view)
-                .setContentTitle("Phone MCP").setContentText(I18n.tr(this,parallel?"Écran séparé":"Écran du téléphone")).setOngoing(true).setContentIntent(open)
+                .setContentTitle("Open-sky").setContentText(I18n.tr(this,parallel?"Écran séparé":"Écran du téléphone")).setOngoing(true).setContentIntent(open)
                 .addAction(new Notification.Action.Builder(null,I18n.tr(this,"Arrêter"),stop).build());
         if(parallel){
             PendingIntent restore=PendingIntent.getService(this,3,new Intent(this,BridgeService.class).setAction("RESTORE_PANEL"),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);builder.addAction(new Notification.Action.Builder(null,I18n.tr(this,"Rallumer l’écran physique"),restore).build());
