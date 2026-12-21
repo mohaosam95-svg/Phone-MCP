@@ -151,7 +151,7 @@ public final class OpenSkyAgentActivity extends Activity {
         header.addView(button("Ajustes", this::showProviderSettings));
         root.addView(header);
 
-        status = label("Agente listo · ECC integrado", 12, ACCENT, true);
+        status = label("Open-sky · motor OpenUltron · ECC integrado", 12, ACCENT, true);
         status.setPadding(0, dp(5), 0, dp(10));
         root.addView(status);
 
@@ -278,11 +278,11 @@ public final class OpenSkyAgentActivity extends Activity {
     private void showProviderSettings() {
         LinearLayout form = column();
         form.setPadding(dp(20), dp(10), dp(20), dp(4));
-        EditText endpoint = field(form, "Endpoint HTTPS", settings.endpoint(), false);
-        EditText model = field(form, "Modelo", settings.model(), false);
-        EditText key = field(form, "Clave API (se guarda cifrada)", "", true);
+        EditText endpoint = field(form, "Servidor OpenUltron · endpoint HTTPS", settings.endpoint(), false);
+        EditText model = field(form, "ID del modelo (consulta /v1/models)", settings.model(), false);
+        EditText key = field(form, "Clave API del servidor (cifrada en Android)", "", true);
         new AlertDialog.Builder(this)
-            .setTitle("Proveedor de IA")
+            .setTitle("Conexión OpenUltron")
             .setView(form)
             .setNegativeButton("Cancelar", null)
             .setNeutralButton("Borrar clave", (dialog, which) -> {
@@ -292,7 +292,7 @@ public final class OpenSkyAgentActivity extends Activity {
             .setPositiveButton("Guardar", (dialog, which) -> {
                 try {
                     settings.save(endpoint.getText().toString(), model.getText().toString(), key.getText().toString());
-                    status.setText("Proveedor configurado · " + settings.model());
+                    status.setText("OpenUltron conectado · " + settings.model());
                 } catch (Exception error) {
                     append("Ajustes", error.getMessage() == null ? "Configuración no válida." : error.getMessage());
                 }
@@ -385,7 +385,7 @@ public final class OpenSkyAgentActivity extends Activity {
     private void runAgent(long turn) {
         try {
             String apiKey = settings.apiKey();
-            if (apiKey.isEmpty()) throw new IllegalStateException("Configura la clave API en Ajustes.");
+            if (apiKey.isEmpty()) throw new IllegalStateException("Configura el servidor OpenUltron y su clave API en Ajustes.");
             if (settings.workspace().isEmpty()) append("Open-sky", "Aviso: no has seleccionado una carpeta; las herramientas de proyecto devolverán un error.");
             JSONArray messages = new JSONArray();
             String latestTask = history.isEmpty() ? "" : history.get(history.size() - 1).optString("content", "");
