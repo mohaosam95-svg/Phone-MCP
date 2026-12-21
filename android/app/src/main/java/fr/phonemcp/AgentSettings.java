@@ -24,11 +24,11 @@ final class AgentSettings {
     }
 
     String endpoint() {
-        return prefs.getString("endpoint", "https://api.deepseek.com/chat/completions");
+        return prefs.getString("endpoint", "https://your-openultron-host.example/v1/chat/completions");
     }
 
     String model() {
-        return prefs.getString("model", "deepseek-chat");
+        return prefs.getString("model", "");
     }
 
     boolean writesEnabled() {
@@ -62,7 +62,7 @@ final class AgentSettings {
             || uri.getQuery() != null || model == null
             || !model.matches("[A-Za-z0-9._:/-]{1,128}")
             || apiKey == null || !apiKey.matches("[!-~]{8,1024}")) {
-            throw new IllegalArgumentException("Revisa la URL HTTPS, el modelo y la clave API.");
+            throw new IllegalArgumentException("Introduce el endpoint HTTPS de OpenUltron, el ID exacto del modelo y la clave API del servidor.");
         }
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.ENCRYPT_MODE, key());
