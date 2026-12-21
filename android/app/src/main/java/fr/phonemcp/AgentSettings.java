@@ -15,16 +15,27 @@ import javax.crypto.spec.GCMParameterSpec;
 
 final class AgentSettings {
     private static final String KEY_ALIAS = "opensky-agent-api-key";
+    private static final String OPENULTRON_ENDPOINT = "https://your-openultron-host.example/v1/chat/completions";
+    private static final String LEGACY_DEEPSEEK_ENDPOINT = "https://api.deepseek.com/chat/completions";
     private final SharedPreferences prefs;
 
     AgentSettings(Context context) {
         prefs = context.getApplicationContext().getSharedPreferences(
             "opensky-agent", Context.MODE_PRIVATE
         );
+        String savedEndpoint = prefs.getString("endpoint", "");
+        if (savedEndpoint.isEmpty() || LEGACY_DEEPSEEK_ENDPOINT.equals(savedEndpoint)) {
+            prefs.edit()
+                .putString("endpoint", OPENULTRON_ENDPOINT)
+                .remove("model")
+                .remove("key.ciphertext")
+                .remove("key.iv")
+                .apply();
+        }
     }
 
     String endpoint() {
-        return prefs.getString("endpoint", "https://your-openultron-host.example/v1/chat/completions");
+        return prefs.getString("endpoint", OPENULTRON_ENDPOINT);
     }
 
     String model() {
@@ -59,7 +70,8 @@ final class AgentSettings {
         URI uri = new URI(endpoint.trim());
         if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
             || uri.getUserInfo() != null || uri.getFragment() != null
-            || uri.getQuery() != null || model == null
+            || uri.getQuery() != null || uri.getPath() == null
+            || !uri.getPath().endsWith("/v1/chat/completions") || model == null
             || !model.matches("[A-Za-z0-9._:/-]{1,128}")
             || apiKey == null || !apiKey.matches("[!-~]{8,1024}")) {
             throw new IllegalArgumentException("Introduce el endpoint HTTPS de OpenUltron, el ID exacto del modelo y la clave API del servidor.");
