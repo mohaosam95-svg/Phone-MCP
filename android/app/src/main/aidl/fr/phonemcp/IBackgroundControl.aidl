@@ -21,6 +21,8 @@ interface IBackgroundControl {
     String attachRecording(String arguments, in android.view.Surface destination) = 14;
     String renewRecording(String arguments) = 15;
     void detachRecording(String recordingId) = 16;
+    String startLivePreview(String arguments) = 17;
+    void stopLivePreview(String sessionId) = 18;
     void destroy() = 16777114;
 }
 

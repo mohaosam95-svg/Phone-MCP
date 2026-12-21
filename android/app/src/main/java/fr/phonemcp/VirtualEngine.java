@@ -111,6 +111,7 @@ final class VirtualEngine {
     private String recordingPackage;
     private JSONArray recordingGrants;
     private volatile IPreviewCallback previewCallback;
+    private volatile java.util.function.Consumer<byte[]> liveFrameConsumer;
     private String lastPreviewRequest="",previewError="";
     private Object taskManager;
     private Method listRootTasks,moveRootTask;
@@ -1065,6 +1066,25 @@ final class VirtualEngine {
         catch(Exception revoked){recordingMirror.clear();throw revoked;}
     });}
     void detachRecording(String token){try{onWorker(()->{if(recordingMirror.matches(token))recordingMirror.clear();return null;});}catch(Exception ignored){}}
+    void startLivePreview(String pkg,JSONArray captures,java.util.function.Consumer<byte[]> sink)throws Exception{
+        if(sink==null)throw new IllegalArgumentException("Live frame consumer required.");
+        onWorker(()->{
+            previewAwake();requirePreview(pkg,captures);
+            java.util.function.Consumer<byte[]> previous=liveFrameConsumer;
+            if(previous!=null)previewFrames.unsubscribe(previous);
+            final int expectedDisplay=displayId;
+            java.util.function.Consumer<byte[]> next=jpeg->{
+                if(!revoked&&displayId==expectedDisplay&&expectedDisplay>0&&SystemClock.elapsedRealtime()<deadline){
+                    try{sink.accept(jpeg);}catch(RuntimeException ignored){}
+                }
+            };
+            liveFrameConsumer=next;previewFrames.subscribe(next);return null;
+        });
+    }
+    void stopLivePreview(){
+        java.util.function.Consumer<byte[]> current=liveFrameConsumer;liveFrameConsumer=null;
+        if(current!=null)previewFrames.unsubscribe(current);
+    }
     JSONObject previewFrame(JSONObject args)throws Exception{
         final String pkg=args.getString("packageName");
         final JSONArray captures=args.optJSONArray("capturePackages");

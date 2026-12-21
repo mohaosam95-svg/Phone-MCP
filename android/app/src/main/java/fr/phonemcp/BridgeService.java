@@ -73,6 +73,9 @@ public final class BridgeService extends Service {
     static void previewSurface(String id,String pkg,String viewer,android.view.SurfaceControl parent,int width,int height,PhoneAccessibilityService.Reply reply){BridgeService current=instance;if(current==null||!canPreview(id,pkg)){reply.done(null,"Aperçu arrêté.");return;}current.background.previewSurface(id,pkg,viewer,parent,width,height,reply);}
     static void detachPreview(String viewer){BridgeService current=instance;if(current!=null)current.background.detachPreview(viewer);}
     static void previewFrame(String id,String pkg,PhoneAccessibilityService.Reply reply){BridgeService current=instance;if(!canPreview(id,pkg)||current==null){reply.done(null,"Aperçu arrêté.");return;}current.background.previewFrame(id,pkg,reply);}
+    static void setLiveFrameListener(BackgroundClient.LiveFrameListener listener){BridgeService current=instance;if(current!=null&&current.background!=null)current.background.setLiveFrameListener(listener);}
+    static void startLivePreview(String id,String pkg,PhoneAccessibilityService.Reply reply){BridgeService current=instance;if(current==null||!canPreview(id,pkg)){reply.done(null,"Live preview stopped.");return;}current.background.startLivePreview(id,pkg,reply);}
+    static void stopLivePreview(String id){BridgeService current=instance;if(current!=null&&current.background!=null)current.background.stopLivePreview(id);}
     static void showPreview(String pkg){showPreview(previewSession(pkg),pkg);}
     static void showPreview(String id,String pkg){
         BridgeService current=instance;if(current==null||!canPreview(id,pkg))return;
@@ -84,6 +87,16 @@ public final class BridgeService extends Service {
     }
     public static boolean screenControlEnabled() { return active() && screenControl; }
     static boolean filesOperation(String op){return java.util.Arrays.asList("files_list","file_job","download_file","install_apk","file_upload_begin","file_upload_chunk","file_upload_commit").contains(op);}
+    // The Open-sky agent delegates device actions to the same guarded Phone MCP
+    // session; it never receives a separate accessibility or Shizuku bypass.
+    static void agentExecute(String op,JSONObject args,PhoneAccessibilityService.Reply reply){
+        BridgeService current=instance;
+        if(current==null||!active()||!parallelEnabled()||current.background==null){
+            reply.done(null,"Inicia una sesión Phone MCP en modo pantalla separada con Shizuku antes de usar el control del teléfono.");
+            return;
+        }
+        current.background.execute(op,args,reply);
+    }
     static void files(String op,JSONObject args,PhoneAccessibilityService.Reply reply){
         BridgeService current=instance;
         if(current==null||!active()){reply.done(null,"Démarrez une session pour accéder aux fichiers.");return;}
@@ -155,10 +168,10 @@ public final class BridgeService extends Service {
         wakeLeaseAt=SystemClock.elapsedRealtime();if(background.fileJobActive())main.postDelayed(fileTick,1000);
     }
     private Notification notification(String text) {
-        PendingIntent open = PendingIntent.getActivity(this,1,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent open = PendingIntent.getActivity(this,1,new Intent(this,OpenSkyAgentActivity.class),PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent stop = PendingIntent.getService(this,2,new Intent(this,BridgeService.class).setAction("STOP"),PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder builder=new Notification.Builder(this,"control").setSmallIcon(android.R.drawable.ic_menu_view)
-                .setContentTitle("Phone MCP").setContentText(I18n.tr(this,parallel?"Écran séparé":"Écran du téléphone")).setOngoing(true).setContentIntent(open)
+                .setContentTitle("Open-sky").setContentText(I18n.tr(this,parallel?"Écran séparé":"Écran du téléphone")).setOngoing(true).setContentIntent(open)
                 .addAction(new Notification.Action.Builder(null,I18n.tr(this,"Arrêter"),stop).build());
         if(parallel){
             PendingIntent restore=PendingIntent.getService(this,3,new Intent(this,BridgeService.class).setAction("RESTORE_PANEL"),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);builder.addAction(new Notification.Action.Builder(null,I18n.tr(this,"Rallumer l’écran physique"),restore).build());

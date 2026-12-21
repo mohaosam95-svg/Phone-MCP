@@ -13,8 +13,8 @@
     </queries>
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
     <application android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules"
-        android:label="Phone MCP" android:theme="@style/AppTheme"
-        android:usesCleartextTraffic="false" android:icon="@drawable/ic_phone"
+        android:label="Open-sky" android:theme="@style/AppTheme"
+        android:usesCleartextTraffic="false" android:icon="@drawable/ic_opensky"
         android:supportsRtl="true">
         <provider android:name="rikka.shizuku.ShizukuProvider" android:authorities="${applicationId}.shizuku" android:multiprocess="false" android:enabled="true" android:exported="true" android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
@@ -24,12 +24,17 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="*/*" />
             </intent-filter>
-            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="phonemcp" android:host="pair" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".OpenSkyAgentActivity" android:exported="true" android:label="Open-sky" android:icon="@drawable/ic_opensky">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
         <!-- Shell creates a new nonce-bound empty task before launching a singleTask app. -->
