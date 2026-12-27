@@ -151,7 +151,7 @@ public final class OpenSkyAgentActivity extends Activity {
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = label("Open-sky", 23, TEXT, true);
+        TextView title = label("ULTRON PRO MAX", 23, TEXT, true);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         header.addView(button("Conectar teléfono", () -> startActivity(new Intent(this, MainActivity.class))));
         header.addView(button("Ajustes", this::showProviderSettings));
@@ -165,7 +165,9 @@ public final class OpenSkyAgentActivity extends Activity {
         actions.addView(button("Elegir proyecto", this::chooseWorkspace),
             new LinearLayout.LayoutParams(0, dp(48), 1));
         actions.addView(button("Voz", this::startVoiceInput),
-            new LinearLayout.LayoutParams(dp(86), dp(48)));
+            new LinearLayout.LayoutParams(dp(76), dp(48)));
+        actions.addView(button("Studio", this::openStudio),
+            new LinearLayout.LayoutParams(dp(88), dp(48)));
         root.addView(actions);
 
         workspaceLabel = label(workspaceDescription(), 12, MUTED, false);
@@ -280,6 +282,14 @@ public final class OpenSkyAgentActivity extends Activity {
         } catch (Exception error) {
             append("Voz", "El reconocimiento de voz del dispositivo no está disponible. Puedes seguir escribiendo.");
         }
+    }
+
+    private void openStudio() {
+        if (!settings.configured()) {
+            showProviderSettings();
+            return;
+        }
+        startActivity(new Intent(this, StudioActivity.class));
     }
 
     private void showProviderSettings() {
