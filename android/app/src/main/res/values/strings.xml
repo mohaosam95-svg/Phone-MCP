@@ -1,4 +1,5 @@
 <resources>
+    <string name="app_name" translatable="false">Phone MCP</string>
     <string name="update_pair_first">Connect a server first.</string>
     <string name="update_check_failed">Update check failed. Try again.</string>
     <string name="update_current">Your app is up to date.</string>

@@ -26,7 +26,7 @@ final class SessionEngineManager {
     private volatile int transportRevision;
     private volatile boolean enabled,requestedPanelOff;
     private volatile ScreenOffController screen;
-    private IPreviewCallback callback;
+    private volatile IPreviewCallback callback;
     private volatile IParallelGestureDispatcher gestureDispatcher;
     private volatile String gestureEpoch="";
     private AccessibilityGestureLease gestureLease;
@@ -38,6 +38,7 @@ final class SessionEngineManager {
     private static final class Entry {
         final String id,owner,pkg,label;final int leaseSeconds;boolean keepRendering;volatile int launchMode;final VirtualEngine engine;
         volatile long expires;volatile boolean active=true,handoffInProgress,handoffFailed,endAfterHandoff;volatile String deferredEndReason="ended";volatile boolean deferredEndLocal;
+        final java.util.concurrent.atomic.AtomicLong liveSequence=new java.util.concurrent.atomic.AtomicLong();
         Entry(String id,String owner,String pkg,String label,int leaseSeconds,VirtualEngine engine,long expires){this.id=id;this.owner=owner;this.pkg=pkg;this.label=label;this.leaseSeconds=leaseSeconds;this.engine=engine;this.expires=expires;}
         JSONObject describe()throws Exception{return new JSONObject().put("sessionId",id).put("packageName",pkg).put("label",label).put("state",active?"active":handoffInProgress?"handoff_pending":handoffFailed?"handoff_failed":"ended").put("leaseExpiresElapsedMs",expires).put("displayId",engine.displayIdentifier()).put("navigationIsolation",launchMode==2||launchMode==3?AppLaunchIsolation.strategy():"separate_activity_instances").put("accountDataShared",true).put("processShared",true).put("taskIsolationVerified",engine.cachedIsolationVerified(pkg)).put("ownedTaskId",engine.cachedOwnedTaskId(pkg)).put("rendering",engine.rendering()).put("keepRendering",keepRendering).put("adJob",engine.adSummary()).put("planJob",engine.cachedPlanState()).put("lastWindowRecovery",engine.cachedWindowRecovery()).put("lastCapture",engine.cachedCaptureState());}
     }
@@ -250,6 +251,18 @@ final class SessionEngineManager {
     JSONObject renewRecording(JSONObject args)throws Exception{Entry e=select(args,false);return e.engine.renewRecording(args);}
     void detachRecording(String token){for(Entry e:sessions.values())e.engine.detachRecording(token);}
     JSONObject previewFrame(JSONObject args)throws Exception{Entry entry=select(args,false);return entry.engine.previewFrame(args).put("sessionId",entry.id);}
+    void startLivePreview(JSONObject args)throws Exception{
+        Entry entry=select(args,false);IPreviewCallback target=callback;
+        if(target==null)throw new IllegalStateException("Open-sky live callback is not connected.");
+        entry.engine.startLivePreview(entry.pkg,args.optJSONArray("capturePackages"),jpeg->{
+            if(!entry.active||SystemClock.elapsedRealtime()>=entry.expires||callback!=target)return;
+            try{target.onLiveFrame(entry.id,entry.pkg,jpeg,SystemClock.elapsedRealtimeNanos(),entry.liveSequence.incrementAndGet());}
+            catch(android.os.RemoteException ignored){}
+        });
+    }
+    synchronized void stopLivePreview(String sessionId){
+        Entry entry=sessions.get(sessionId);if(entry!=null)entry.engine.stopLivePreview();
+    }
     JSONObject attachPreview(JSONObject args,SurfaceControl parent)throws Exception{Entry entry=select(args,false);return entry.engine.attachPreview(args,parent);}
     JSONObject renewPreview(JSONObject args)throws Exception{Entry entry=select(args,false);return entry.engine.renewPreview(args);}
     void detachPreview(String viewer){for(Entry entry:sessions.values())entry.engine.detachPreview(viewer);}
